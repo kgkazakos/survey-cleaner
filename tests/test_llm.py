@@ -170,10 +170,10 @@ def test_gemini_backend_scores_responses():
     enricher = LLMEnricher(backend="gemini")
     mock_response = _make_gemini_response([(0.0, "genuine"), (1.0, "gibberish")])
 
-    mock_model = MagicMock()
-    mock_model.generate_content.return_value = mock_response
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = mock_response
 
-    with patch.object(enricher, "_get_gemini_client", return_value=mock_model):
+    with patch.object(enricher, "_get_gemini_client", return_value=mock_client):
         results = enricher.score_responses(["I appreciated the fast support response", "qwerty asdf zxcv"])
 
     assert len(results) == 2
@@ -183,7 +183,7 @@ def test_gemini_backend_scores_responses():
 
 def test_gemini_backend_missing_import():
     enricher = LLMEnricher(backend="gemini")
-    with patch.dict("sys.modules", {"google.generativeai": None, "google": None}):
+    with patch.dict("sys.modules", {"google.genai": None, "google": None}):
         with pytest.raises((ImportError, AttributeError)):
             enricher._get_gemini_client()
 

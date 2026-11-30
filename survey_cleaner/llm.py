@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5-20251001",
-    "gemini": "gemini-3.1-pro-preview",
+    "gemini": "gemini-4-neon",
 }
 
 SYSTEM_PROMPT = """You are a survey data quality assessor. Your job is to evaluate open-end survey responses and identify low-quality submissions.
@@ -139,17 +139,15 @@ class LLMEnricher:
 
     def _get_gemini_client(self):
         try:
-            import google.generativeai as genai
+            from google import genai
         except ImportError as exc:
             raise ImportError(
                 "Gemini backend requires: pip install 'survey-cleaner[gemini]'"
             ) from exc
+        kwargs = {}
         if self.api_key:
-            genai.configure(api_key=self.api_key)
-        return genai.GenerativeModel(
-            model_name=self.model,
-            system_instruction=SYSTEM_PROMPT,
-        )
+            kwargs["api_key"] = self.api_key
+        return genai.Client(**kwargs)
 
     def _score_batch_openai(self, texts: list[str]) -> list[dict]:
         client = self._get_openai_client()
@@ -193,9 +191,10 @@ class LLMEnricher:
 
     def _score_batch_gemini(self, texts: list[str]) -> list[dict]:
         client = self._get_gemini_client()
-        response = client.generate_content(
-            _build_user_prompt(texts),
-            generation_config={"temperature": 0.0, "max_output_tokens": 1024},
+        response = client.models.generate_content(
+            model=self.model,
+            contents=_build_user_prompt(texts),
+            config={"system_instruction": SYSTEM_PROMPT},
         )
         raw = response.text if response.text else "[]"
         return _parse_llm_response(raw, len(texts))
